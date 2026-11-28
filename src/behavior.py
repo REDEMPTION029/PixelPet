@@ -1,6 +1,7 @@
 """Animation arbitration and a non-blocking focus timer; independent of Win32."""
 import math
 import time
+import uuid
 
 
 class Director:
@@ -12,13 +13,15 @@ class Director:
         self.pending = None
         self.last_user = -math.inf
         self.intent = "idle"
+        self.single_action = None
 
     def request(self, action, priority=USER, once=False, force=False, now=None):
         now = time.monotonic() if now is None else now
         if action not in self.player.library.frames:
             return False
         if not force:
-            if action == self.player.action or action == self.intent:
+            if (action == self.player.action or action == self.intent) and not (
+                    once and priority >= self.USER and not self.player.once):
                 return False
             if self.player.once:
                 if priority < self.priority or priority == self.AUTO:
@@ -33,10 +36,12 @@ class Director:
             self.last_user = now
         if force:
             self.pending = None
+            self.single_action = None
         else:
             exit_action = self.player.library.meta[self.player.action].get("exit")
             if exit_action and exit_action in self.player.library.frames:
                 self.pending = (action, once, priority)
+                self.single_action = None
                 self.priority = priority
                 self.player.play(exit_action, once=True)
                 return True
@@ -47,11 +52,22 @@ class Director:
         self.priority = priority
         self.intent = action
         enter = self.player.library.meta[action].get("enter")
+        self.single_action = (action, enter, self.player.library.meta[action].get('exit')) if once else None
         self.player.play(enter if enter else action, once=True if enter else once)
 
     def advance(self, dt):
         finished = self.player.advance(dt)
+        if finished and self.single_action:
+            action, enter, exit_action = self.single_action
+            if finished == enter and self.player.action == action:
+                self.player.once = True
+            elif finished == action:
+                self.single_action = None
+                if exit_action:
+                    self.player.play(exit_action, once=True)
+                    return finished
         if finished and self.pending:
+            self.single_action = None
             action, once, priority = self.pending
             self.pending = None
             exit_action = self.player.library.meta[self.player.action].get("exit")
@@ -79,6 +95,9 @@ class FocusSession:
         self.deadline = 0.0
         self.held = 0.0
         self.break_seconds = 300
+        self.session_id = ''
+        self.planned = 0
+        self.offline_events = []
 
     def start(self, minutes=25, break_minutes=5):
         if not 1 <= minutes <= 180 or not 1 <= break_minutes <= 60:
@@ -86,6 +105,14 @@ class FocusSession:
         self.phase, self.paused = "focus", False
         self.deadline = self.clock() + minutes * 60
         self.break_seconds = break_minutes * 60
+        self.planned = minutes * 60
+        self.session_id = uuid.uuid4().hex[:16]
+
+    def focused_seconds(self):
+        """Seconds actually focused in the current focus phase; pauses are excluded."""
+        if self.phase != 'focus':
+            return 0
+        return max(0, min(self.planned, self.planned - self.remaining))
 
     @property
     def remaining(self):
@@ -126,11 +153,13 @@ class FocusSession:
         remaining=max(0.0,self.held if self.paused else self.deadline-self.clock())
         return {"version":1,"phase":self.phase,"paused":self.paused,
                 "remaining":remaining if self.phase in ("focus","break") else 0,
-                "break_seconds":self.break_seconds,"saved_at":time.time() if wall_time is None else wall_time}
+                "break_seconds":self.break_seconds,"saved_at":time.time() if wall_time is None else wall_time,
+                "session_id":self.session_id,"planned":self.planned}
 
     def restore(self, raw, wall_time=None):
         """Use wall time only across restarts; live countdown stays on monotonic time."""
         self.stop()
+        self.offline_events = []
         if not isinstance(raw,dict) or type(raw.get('version')) is not int or raw['version']!=1:return False
         phase=raw.get('phase')
         if phase not in ('focus','break','ready','idle') or type(raw.get('paused')) is not bool:return False
@@ -139,6 +168,11 @@ class FocusSession:
             if type(value) not in (int,float) or not math.isfinite(value) or not 0<=value<=maximum:return False
         if raw['break_seconds']<60:return False
         self.break_seconds=raw['break_seconds']
+        # Optional v0.11 fields; older snapshots simply get a fresh identity.
+        sid=raw.get('session_id')
+        self.session_id=sid if isinstance(sid,str) and 0<len(sid)<=32 and sid.isalnum() else uuid.uuid4().hex[:16]
+        planned=raw.get('planned')
+        self.planned=planned if type(planned) is int and 60<=planned<=10800 else int(min(10800,raw['remaining']))
         self.phase=phase
         if phase in ('idle','ready'):return True
         now=time.time() if wall_time is None else wall_time
@@ -151,7 +185,10 @@ class FocusSession:
             if phase=='focus':
                 remaining+=self.break_seconds
                 self.phase='break'
-            if remaining<=0:self.phase='ready'
+                self.offline_events.append('focus_done')
+            if remaining<=0:
+                self.phase='ready'
+                self.offline_events.append('break_done')
         self.held=max(0,remaining)
         self.deadline=self.clock()+self.held
         return True

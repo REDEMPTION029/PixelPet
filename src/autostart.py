@@ -1,0 +1,46 @@
+"""Current-user Windows startup toggle (HKCU Run); requires no admin privileges."""
+import sys
+from pathlib import Path
+
+RUN_KEY = r'Software\Microsoft\Windows\CurrentVersion\Run'
+VALUE_NAME = 'PixelPet'
+
+
+def launch_command():
+    if getattr(sys, 'frozen', False):
+        return f'"{Path(sys.executable).resolve()}"'
+    entry = Path(__file__).resolve().parents[1] / 'pet.py'
+    py = Path(sys.executable).resolve()
+    pythonw = py.with_name('pythonw.exe')
+    exe = pythonw if pythonw.is_file() else py
+    return f'"{exe}" "{entry}"'
+
+
+def is_enabled():
+    if sys.platform != 'win32':
+        return False
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_READ) as key:
+            value, _ = winreg.QueryValueEx(key, VALUE_NAME)
+            return bool(value)
+    except OSError:
+        return False
+
+
+def set_enabled(enabled):
+    if sys.platform != 'win32':
+        return False
+    import winreg
+    try:
+        with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as key:
+            if enabled:
+                winreg.SetValueEx(key, VALUE_NAME, 0, winreg.REG_SZ, launch_command())
+            else:
+                try:
+                    winreg.DeleteValue(key, VALUE_NAME)
+                except FileNotFoundError:
+                    pass
+        return True
+    except OSError:
+        return False

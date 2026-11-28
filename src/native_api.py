@@ -60,6 +60,7 @@ gdi = C.WinDLL("gdi32", use_last_error=True)
 kernel = C.WinDLL("kernel32", use_last_error=True)
 shell = C.WinDLL("shell32", use_last_error=True)
 gdip = C.WinDLL("gdiplus")
+dwm = C.WinDLL("dwmapi")
 
 
 def bind(dll, name, result, *args):
@@ -83,6 +84,13 @@ bind(user, "ShowWindow", W.BOOL, W.HWND, C.c_int)
 bind(user, "IsWindowVisible", W.BOOL, W.HWND)
 bind(user, "SetWindowPos", W.BOOL, W.HWND, W.HWND, C.c_int, C.c_int, C.c_int, C.c_int, W.UINT)
 bind(user, "GetWindowRect", W.BOOL, W.HWND, C.POINTER(W.RECT))
+bind(user, "GetForegroundWindow", W.HWND)
+bind(user, "IsIconic", W.BOOL, W.HWND)
+bind(user, "GetClassNameW", C.c_int, W.HWND, W.LPWSTR, C.c_int)
+bind(user, "GetWindowThreadProcessId", W.DWORD, W.HWND, C.POINTER(W.DWORD))
+bind(kernel, "GetCurrentProcessId", W.DWORD)
+bind(dwm, "DwmGetWindowAttribute", W.LONG, W.HWND, W.DWORD, PTR, W.DWORD)
+bind(user, "GetClientRect", W.BOOL, W.HWND, C.POINTER(W.RECT))
 bind(user, "SetWindowTextW", W.BOOL, W.HWND, W.LPCWSTR)
 bind(user, "GetMessageW", C.c_int, C.POINTER(W.MSG), W.HWND, W.UINT, W.UINT)
 bind(user, "PeekMessageW", W.BOOL, C.POINTER(W.MSG), W.HWND, W.UINT, W.UINT, W.UINT)
@@ -106,6 +114,18 @@ bind(user, "LoadCursorW", W.HANDLE, W.HINSTANCE, PTR)
 bind(user, "LoadIconW", W.HICON, W.HINSTANCE, PTR)
 bind(user, "LoadImageW", W.HANDLE, W.HINSTANCE, W.LPCWSTR, W.UINT, C.c_int, C.c_int, W.UINT)
 bind(user, "GetWindowLongPtrW", LRESULT, W.HWND, C.c_int)
+bind(user, "SetWindowLongPtrW", LRESULT, W.HWND, C.c_int, LRESULT)
+bind(user, "IsDialogMessageW", W.BOOL, W.HWND, C.POINTER(W.MSG))
+bind(user, "GetNextDlgTabItem", W.HWND, W.HWND, W.HWND, W.BOOL)
+bind(user, "IsChild", W.BOOL, W.HWND, W.HWND)
+bind(user, "GetDlgCtrlID", C.c_int, W.HWND)
+bind(user, "GetFocus", W.HWND)
+bind(user, "SetFocus", W.HWND, W.HWND)
+bind(user, "EnableWindow", W.BOOL, W.HWND, W.BOOL)
+bind(user, "RedrawWindow", W.BOOL, W.HWND, PTR, W.HANDLE, W.UINT)
+bind(user, "GetSysColor", W.DWORD, C.c_int)
+bind(user, "GetSysColorBrush", W.HBRUSH, C.c_int)
+bind(user, "ClientToScreen", W.BOOL, W.HWND, C.POINTER(W.POINT))
 bind(user, "SetWindowRgn", C.c_int, W.HWND, W.HANDLE, W.BOOL)
 bind(user, "MessageBeep", W.BOOL, W.UINT)
 bind(user, "DestroyIcon", W.BOOL, W.HICON)
@@ -117,8 +137,13 @@ bind(user, "SetForegroundWindow", W.BOOL, W.HWND)
 bind(user, "MonitorFromPoint", W.HANDLE, W.POINT, W.DWORD)
 bind(user, "GetMonitorInfoW", W.BOOL, W.HANDLE, C.POINTER(MONITORINFO))
 bind(user, "GetDpiForWindow", W.UINT, W.HWND)
+bind(user, "AdjustWindowRectExForDpi", W.BOOL, C.POINTER(W.RECT), W.DWORD, W.BOOL, W.DWORD, W.UINT)
 MONITORENUMPROC=C.WINFUNCTYPE(W.BOOL,W.HANDLE,W.HDC,C.POINTER(W.RECT),LRESULT)
 bind(user, "EnumDisplayMonitors", W.BOOL, W.HDC, PTR, MONITORENUMPROC, LRESULT)
+WNDENUMPROC = C.WINFUNCTYPE(W.BOOL, W.HWND, LRESULT)
+bind(user, "EnumWindows", W.BOOL, WNDENUMPROC, LRESULT)
+bind(user, "RegisterHotKey", W.BOOL, W.HWND, C.c_int, W.UINT, W.UINT)
+bind(user, "UnregisterHotKey", W.BOOL, W.HWND, C.c_int)
 bind(user, "RegisterWindowMessageW", W.UINT, W.LPCWSTR)
 bind(user, "MessageBoxW", C.c_int, W.HWND, W.LPCWSTR, W.LPCWSTR, W.UINT)
 bind(user, "GetGuiResources", W.DWORD, W.HANDLE, W.DWORD)
@@ -130,6 +155,12 @@ bind(gdi, "DeleteObject", W.BOOL, W.HANDLE)
 bind(gdi, "GetStockObject", W.HANDLE, C.c_int)
 bind(gdi, "CreateRectRgn", W.HANDLE, C.c_int, C.c_int, C.c_int, C.c_int)
 bind(gdi, "CreateFontW", W.HFONT, *([C.c_int]*5), *([W.DWORD]*8), W.LPCWSTR)
+bind(gdi, "GetTextFaceW", C.c_int, W.HDC, C.c_int, W.LPWSTR)
+bind(gdi, "GetTextExtentPoint32W", W.BOOL, W.HDC, W.LPCWSTR, C.c_int, C.POINTER(W.SIZE))
+bind(gdi, "SetBkMode", C.c_int, W.HDC, C.c_int)
+bind(gdi, "SetBkColor", W.DWORD, W.HDC, W.DWORD)
+bind(gdi, "SetTextColor", W.DWORD, W.HDC, W.DWORD)
+bind(gdi, "CreateSolidBrush", W.HBRUSH, W.DWORD)
 bind(shell, "Shell_NotifyIconW", W.BOOL, W.DWORD, C.POINTER(NOTIFYICONDATA))
 bind(shell, "SetCurrentProcessExplicitAppUserModelID", W.LONG, W.LPCWSTR)
 bind(gdip, "GdiplusStartup", C.c_int, C.POINTER(UINT_PTR), C.POINTER(STARTUP), PTR)
@@ -146,6 +177,33 @@ def checked(value):
     if not value:
         raise C.WinError(C.get_last_error())
     return value
+
+
+class OPENFILENAME(C.Structure):
+    _fields_ = [("lStructSize", W.DWORD), ("hwndOwner", W.HWND), ("hInstance", W.HINSTANCE),
+                ("lpstrFilter", PTR), ("lpstrCustomFilter", PTR), ("nMaxCustFilter", W.DWORD),
+                ("nFilterIndex", W.DWORD), ("lpstrFile", PTR), ("nMaxFile", W.DWORD),
+                ("lpstrFileTitle", PTR), ("nMaxFileTitle", W.DWORD), ("lpstrInitialDir", PTR),
+                ("lpstrTitle", PTR), ("Flags", W.DWORD), ("nFileOffset", W.WORD),
+                ("nFileExtension", W.WORD), ("lpstrDefExt", PTR), ("lCustData", LRESULT),
+                ("lpfnHook", PTR), ("lpTemplateName", PTR), ("pvReserved", PTR),
+                ("dwReserved", W.DWORD), ("FlagsEx", W.DWORD)]
+
+
+def open_file_dialog(owner, title, filters):
+    """Native Open dialog. ``filters`` is [(label, '*.zip;manifest.json'), ...]. Returns a path or None."""
+    comdlg = C.WinDLL("comdlg32")
+    fn = bind(comdlg, "GetOpenFileNameW", W.BOOL, C.POINTER(OPENFILENAME))
+    spec = ''.join(f'{label}\0{pattern}\0' for label, pattern in filters) + '\0'
+    filter_buffer = C.create_unicode_buffer(spec, len(spec) + 1)
+    title_buffer = C.create_unicode_buffer(title)
+    path = C.create_unicode_buffer(1024)
+    info = OPENFILENAME(lStructSize=C.sizeof(OPENFILENAME), hwndOwner=owner,
+                        lpstrFilter=C.cast(filter_buffer, PTR), nFilterIndex=1,
+                        lpstrFile=C.cast(path, PTR), nMaxFile=len(path),
+                        lpstrTitle=C.cast(title_buffer, PTR),
+                        Flags=0x00001000 | 0x00000800 | 0x00000004 | 0x00000008 | 0x00080000)  # must exist, hide read-only, keep cwd, explorer
+    return path.value if fn(C.byref(info)) else None
 
 
 def gdicheck(status):
@@ -174,6 +232,83 @@ def monitor_layout():
         return True
     checked(user.EnumDisplayMonitors(None,None,collect,0))
     return result
+
+
+def foreground_fullscreen():
+    """Read geometry only. No titles, screenshots, input hooks or retained app data."""
+    from .scene import covers_monitor
+    hwnd = user.GetForegroundWindow()
+    if not hwnd:
+        return None
+    pid = W.DWORD()
+    user.GetWindowThreadProcessId(hwnd, C.byref(pid))
+    if pid.value == kernel.GetCurrentProcessId():
+        return None  # Opening our menu/settings does not end a fullscreen scene.
+    if not user.IsWindowVisible(hwnd) or user.IsIconic(hwnd):
+        return False
+    name = C.create_unicode_buffer(256)
+    user.GetClassNameW(hwnd, name, len(name))
+    if name.value in ('Progman', 'WorkerW', 'Shell_TrayWnd', 'Shell_SecondaryTrayWnd'):
+        return False
+    cloaked = W.DWORD()
+    if dwm.DwmGetWindowAttribute(hwnd, 14, C.byref(cloaked), C.sizeof(cloaked)) == 0 and cloaked.value:
+        return False
+    rect = W.RECT()
+    if dwm.DwmGetWindowAttribute(hwnd, 9, C.byref(rect), C.sizeof(rect)) != 0:
+        if not user.GetWindowRect(hwnd, C.byref(rect)):
+            return None
+    bounds = (rect.left, rect.top, rect.right, rect.bottom)
+    client = W.RECT()
+    origin = W.POINT()
+    if not user.GetClientRect(hwnd, C.byref(client)) or not user.ClientToScreen(hwnd, C.byref(origin)):
+        return None
+    client_bounds = (origin.x, origin.y, origin.x + client.right, origin.y + client.bottom)
+    # A normal maximized window with an auto-hidden taskbar still has a title bar.
+    return any(covers_monitor(bounds, m['bounds']) and covers_monitor(client_bounds, m['bounds'])
+               for m in monitor_layout())
+
+
+def window_bounds(hwnd):
+    """Return visible DWM outer bounds (l, t, r, b) if hwnd is an active non-iconic window, else None."""
+    if not hwnd or not user.IsWindow(hwnd) or not user.IsWindowVisible(hwnd) or user.IsIconic(hwnd):
+        return None
+    cloaked = W.DWORD()
+    if dwm.DwmGetWindowAttribute(hwnd, 14, C.byref(cloaked), C.sizeof(cloaked)) == 0 and cloaked.value:
+        return None
+    rect = W.RECT()
+    if dwm.DwmGetWindowAttribute(hwnd, 9, C.byref(rect), C.sizeof(rect)) != 0:
+        if not user.GetWindowRect(hwnd, C.byref(rect)):
+            return None
+    if rect.right <= rect.left or rect.bottom <= rect.top:
+        return None
+    return rect.left, rect.top, rect.right, rect.bottom
+
+
+def visible_app_windows(limit=24):
+    """Return top-down [(hwnd, (l, t, r, b)), ...] for normal visible windows; never reads titles."""
+    own_pid = kernel.GetCurrentProcessId()
+    ignored = {'Progman', 'WorkerW', 'Shell_TrayWnd', 'Shell_SecondaryTrayWnd', 'Windows.UI.Core.CoreWindow'}
+    results = []
+    @WNDENUMPROC
+    def collect(hwnd, _):
+        if len(results) >= limit:
+            return False
+        pid = W.DWORD()
+        user.GetWindowThreadProcessId(hwnd, C.byref(pid))
+        if pid.value == own_pid:
+            return True
+        if user.GetWindowLongPtrW(hwnd, -20) & 0x80:  # WS_EX_TOOLWINDOW
+            return True
+        name = C.create_unicode_buffer(64)
+        user.GetClassNameW(hwnd, name, len(name))
+        if name.value in ignored:
+            return True
+        bounds = window_bounds(hwnd)
+        if bounds:
+            results.append((hwnd, bounds))
+        return True
+    user.EnumWindows(collect, 0)
+    return results
 
 
 class Imaging:
@@ -223,8 +358,9 @@ class Surface:
             self.close()
             raise
 
-    def display(self, hwnd, x, y):
-        pos, size, origin, blend = W.POINT(round(x), round(y)), W.SIZE(self.width, self.height), W.POINT(), BLEND(0, 0, 255, 1)
+    def display(self, hwnd, x, y, alpha=255):
+        level = max(0, min(255, int(alpha)))
+        pos, size, origin, blend = W.POINT(round(x), round(y)), W.SIZE(self.width, self.height), W.POINT(), BLEND(0, 0, level, 1)
         checked(user.UpdateLayeredWindow(hwnd, None, C.byref(pos), C.byref(size), self.dc,
                                         C.byref(origin), 0, C.byref(blend), 2))
 

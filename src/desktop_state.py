@@ -2,6 +2,7 @@
 import time
 import math
 from collections import deque
+from .motion import smoothstep
 
 
 def fitted_scale(user_scale, area, dpi=96):
@@ -104,7 +105,8 @@ class PanelFade:
 
     @property
     def strength(self):
-        return max(0.0, min(1.0, 1 - (self.clock() - self.last_touch - self.hold) / self.fade))
+        u = max(0.0, min(1.0, 1 - (self.clock() - self.last_touch - self.hold) / self.fade))
+        return smoothstep(u)
 
 
 class EdgeDock:
@@ -123,10 +125,10 @@ class EdgeDock:
             return "right"
         return None
 
-    def begin(self, side, area, x, y, width, scale):
+    def begin(self, side, area, x, y, width, scale, grip_x=160):
         self.side, self.area, self.restore = side, area, (x, y)
         self.start, self.elapsed = x, 0.0
-        self.goal = area[0] - 160 * scale if side == "left" else area[2] - (512 - 160) * scale
+        self.goal = area[0] - grip_x * scale if side == "left" else area[2] - (512 - grip_x) * scale
 
     def advance(self, dt):
         self.elapsed = min(.28, self.elapsed + max(0, dt))

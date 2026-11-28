@@ -8,6 +8,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from src.native_model import Player, SurfaceCache, validate_config, save_config, load_config, resample, save_session, load_session
 from src.behavior import Director, FocusSession
+from src.animation_timing import AnimationTiming,FREQUENCIES,INTERVAL_CHOICES
 from src.desktop_state import DragInertia,PanelFade,EdgeDock,horizontal_clip,mirrored_for,inward_direction,fitted_scale,clamped_position,dragged_position
 
 
@@ -18,6 +19,50 @@ class FakeLibrary:
 
 
 class ModelTests(unittest.TestCase):
+    def test_animation_timing_defaults_migration_and_validation(self):
+        cfg=validate_config({'scale':.75})
+        self.assertEqual((cfg['idle_interval'],cfg['peek_interval'],cfg['random_interval']),(10,10,45))
+        self.assertEqual(cfg['animation_frequency'],1)
+        cfg=validate_config({'animation_frequency':False,'peek_interval':-5,'random_interval':float('nan')})
+        self.assertEqual((cfg['animation_frequency'],cfg['peek_interval'],cfg['random_interval']),(1,10,45))
+        cfg=validate_config({'animation_frequency':.5,'peek_interval':30,'walk_interval':0})
+        timing=AnimationTiming(cfg)
+        self.assertEqual(timing.delay('peek'),60)
+        self.assertTrue(__import__('math').isinf(timing.delay('walk')))
+
+    def test_idle_cycle_waits_without_slowing_motion_frames(self):
+        player=Player(FakeLibrary())
+        player.set_cycle_interval('idle',10)
+        player.advance(9.8)
+        self.assertEqual(player.index,0)
+        player.advance(.1)
+        self.assertEqual(player.index,1)
+        player.advance(.1)
+        self.assertEqual((player.index,player.elapsed),(0,0))
+        player.advance(9.9)
+        self.assertEqual(player.index,1)
+        self.assertEqual(FakeLibrary.meta['idle']['duration_ms'],100)
+
+    def test_paused_automatic_animation_does_not_block_click_or_focus(self):
+        player=Player(FakeLibrary())
+        timing=AnimationTiming(validate_config({'animation_frequency':0}))
+        player.set_cycle_interval('idle',timing.delay('idle'))
+        player.advance(60)
+        self.assertEqual((player.index,player.elapsed),(0,0))
+        player.play('happy',once=True)
+        self.assertEqual(player.advance(.1),'happy')
+        clock=[0.0];session=FocusSession(lambda:clock[0]);session.start(1)
+        clock[0]=10;player.advance(10)
+        self.assertEqual(session.remaining,50)
+
+    def test_timing_values_persist(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path=Path(folder)/'settings.json'
+            save_config({'animation_frequency':.25,'peek_interval':20,'idle_interval':30,'auto_random':False},path)
+            cfg=load_config(path)
+            self.assertEqual((cfg['animation_frequency'],cfg['peek_interval'],cfg['idle_interval']),(.25,20,30))
+            self.assertFalse(cfg['auto_random'])
+
     def test_surface_cache_enforces_byte_budget_and_releases_handles(self):
         from types import SimpleNamespace
         class Surface:
@@ -207,7 +252,7 @@ class BehaviorTests(unittest.TestCase):
         from types import SimpleNamespace
         from src.native_app import PetApp
         app=SimpleNamespace(pressed=(100,100,200,200),dragging=True,drag_last_x=100,
-            inertia=DragInertia(),
+            inertia=DragInertia(),movement_locked=False,
             flip=False,library=SimpleNamespace(meta={'dragRun':{'base_facing':'left'}}),
             clamp=lambda:None,overlay=SimpleNamespace(touch=lambda:None),render=lambda:None)
         for x in (101,102):
@@ -340,6 +385,24 @@ def window_checks():
     from src.native_app import PetApp
     n.bind(n.user,'SetProcessDpiAwarenessContext',n.W.BOOL,C.c_void_p)(C.c_void_p(-4))
     app = PetApp(test_mode=True)
+    def check_panel_fonts(panel):
+        dc=n.checked(n.gdi.CreateCompatibleDC(None))
+        previous=n.checked(n.gdi.SelectObject(dc,panel.font))
+        try:
+            family=C.create_unicode_buffer(64)
+            assert n.gdi.GetTextFaceW(dc,64,family)>0
+            assert family.value=='Microsoft YaHei UI',family.value
+            for i,handle in panel.controls.items():
+                if i in (1,2) or i not in panel.rects:continue
+                text=C.create_unicode_buffer(256)
+                n.user.SendMessageW(handle,0xD,256,C.cast(text,C.c_void_p).value)
+                if not text.value or '\n' in text.value:continue
+                size=n.W.SIZE()
+                n.checked(n.gdi.GetTextExtentPoint32W(dc,text.value,len(text.value),C.byref(size)))
+                rect=panel.rects[i]
+                assert size.cx<=round(rect[2]*panel.factor)-8,(i,text.value,size.cx,rect)
+        finally:
+            n.gdi.SelectObject(dc,previous);n.gdi.DeleteDC(dc)
     app.clock_sound=False
     try:
         assert n.user.GetWindowLongPtrW(app.hwnd, -20) & 0x40000
@@ -347,7 +410,7 @@ def window_checks():
         assert n.user.SendMessageW(app.hwnd, 0x7f, 1, 0) == app.icon_big
         assert n.user.SendMessageW(app.hwnd, 0x7f, 0, 0) == app.icon_small
         counts = {a: len(frames) for a, frames in app.library.frames.items()}
-        assert sum(counts.values()) == 71 and counts['dragRun']==8 and 'held' not in counts and counts['peek']==3 and counts['walk']==8, counts
+        assert sum(counts.values()) == 99 and counts['dragRun']==8 and 'held' not in counts and counts['peek']==3 and counts['walk']==8 and counts['focusSit']==4 and counts['notice']==4, counts
         assert app.library.frames['walk'][0] is app.library.frames['dragRun'][0]
         for frames in app.library.frames.values():
             for w, h, pixels in frames:
@@ -430,6 +493,8 @@ def window_checks():
         assert n.user.IsWindowVisible(app.hwnd)
         app.command(12)
         assert n.user.IsWindowVisible(app.settings.hwnd)
+        check_panel_fonts(app.settings)
+        assert (n.user.SendMessageW(app.settings.controls[1],0x31,0,0)&0xffffffffffffffff)==(app.settings.heading_font&0xffffffffffffffff)
         n.user.SendMessageW(app.settings.controls[11], 0xF1, 0, 0)
         n.user.SendMessageW(app.settings.controls[20], 0x14E, 1, 0)
         n.user.SendMessageW(app.settings.controls[22], 0x14E, 2, 0)
@@ -438,6 +503,20 @@ def window_checks():
         assert not app.idle_chat and app.scale == .75
         assert app.focus_minutes==45 and app.break_minutes==10
         assert not n.user.IsWindowVisible(app.settings.hwnd)
+        app.settings.dispatch(app.settings.hwnd,0x111,102,0)
+        timing=app.settings.timing
+        assert timing and n.user.IsWindowVisible(timing.hwnd)
+        check_panel_fonts(timing)
+        n.user.SendMessageW(timing.controls[20],0x14E,FREQUENCIES.index(.5),0)
+        n.user.SendMessageW(timing.controls[22],0x14E,INTERVAL_CHOICES.index(15),0)
+        n.user.SendMessageW(timing.hwnd,0x111,100,0)
+        assert app.animation_timing.delay('peek')==30
+        assert app.player.cycle_intervals['peek']==30
+        assert not n.user.IsWindowVisible(timing.hwnd)
+        app.apply_animation_settings({'animation_frequency':0})
+        assert app.animation_timing.intervals['peek']==15
+        app.apply_animation_settings(validate_config({}))
+        assert app.player.cycle_intervals['peek']==10
         app.begin_focus()
         assert app.session.remaining==2700 and app.session.break_seconds==600
         app.begin_focus(5)
@@ -467,6 +546,8 @@ def window_checks():
         assert app.dock_if_near_edge()
         assert app.edge.side=='left' and app.player.action=='peek' and not app.flip
         assert app.library.meta['peek']['base_facing']=='right'
+        app.director.advance(3.5)
+        assert app.player.index==0
         for _ in range(4):app.last_tick-=.1;app.tick()
         assert app.x<left and app.clip_key is not None
         assert not app.start_walk()
@@ -538,12 +619,33 @@ def window_checks():
             app.overlay.update()
             assert n.user.IsWindowVisible(app.overlay.hwnd)
             app.settings.show()
+            check_panel_fonts(app.settings)
             rect=n.W.RECT()
             n.user.GetWindowRect(app.settings.hwnd,C.byref(rect))
             assert area[0]<=rect.left and rect.right<=area[2]
             assert area[1]<=rect.top and rect.bottom<=area[3]
             app.settings.dispatch(app.settings.hwnd,0x10,0,0)
         app.session.stop()
+        app.play('idle',force=True)
+        app.auto_sleep=False
+        app.pending_notice=None
+        app.scheduler.deadlines['random']=__import__('time').monotonic()-1
+        app.tick()
+        assert app.player.action in ('adjustGlasses','happy','drinkTea','wave') and app.player.once
+        app.play('idle',force=True)
+        app.session.start(5)
+        app.scheduler.deadlines['random']=__import__('time').monotonic()-1
+        app.tick()
+        assert app.player.action in ('idle','focusSitEnter','focusSit')
+        app.session.stop();app.play('idle',force=True)
+        app.apply_animation_settings({'animation_frequency':0})
+        app.tick()
+        assert app.player.index==0 and app.player.action=='idle'
+        app.play('happy',once=True,force=True)
+        assert app.player.action=='happy'
+        app.director.advance(2)
+        assert app.player.action=='idle'
+        app.apply_animation_settings(validate_config({}))
         app.recover_display(original_dpi)
         for monitor in app.displays:
             left,top,right,bottom=monitor['work']

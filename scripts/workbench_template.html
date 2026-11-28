@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<script>try{document.querySelector('meta[name="color-scheme"]').content=localStorage.getItem('pixelpet-workbench-scheme')??'light dark';}catch{}</script>
+<title>PixelPet · 动画验收工作台</title>
+<style>
+:root{
+  color-scheme:light dark;
+  --bg-light:#f4f2ed;--paper-light:#fffefa;--ink-light:#203632;--sub-light:#5c6c66;
+  --line-light:#dedfd5;--green-light:#396b57;--soft-light:#e5eee3;--orange-light:#b65c36;--stage-light:#e7ebe5;
+  --bg-dark:#15221f;--paper-dark:#1d2e29;--ink-dark:#e5ece3;--sub-dark:#b2c2b6;
+  --line-dark:#3c5047;--green-dark:#a2c8a8;--soft-dark:#2a4035;--orange-dark:#edb28e;--stage-dark:#1b2824;
+  --bg:var(--bg-light);--paper:var(--paper-light);--ink:var(--ink-light);--sub:var(--sub-light);
+  --line:var(--line-light);--green:var(--green-light);--soft:var(--soft-light);--orange:var(--orange-light);--stage:var(--stage-light);
+  font:15px/1.65 "Microsoft YaHei UI",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:var(--bg-dark);--paper:var(--paper-dark);--ink:var(--ink-dark);--sub:var(--sub-dark);
+    --line:var(--line-dark);--green:var(--green-dark);--soft:var(--soft-dark);--orange:var(--orange-dark);--stage:var(--stage-dark);
+  }
+}
+:root:has(> head > meta[name="color-scheme"][content="dark"]){
+  color-scheme:dark;
+  --bg:var(--bg-dark);--paper:var(--paper-dark);--ink:var(--ink-dark);--sub:var(--sub-dark);
+  --line:var(--line-dark);--green:var(--green-dark);--soft:var(--soft-dark);--orange:var(--orange-dark);--stage:var(--stage-dark);
+}
+:root:has(> head > meta[name="color-scheme"][content="light"]){
+  color-scheme:light;
+  --bg:var(--bg-light);--paper:var(--paper-light);--ink:var(--ink-light);--sub:var(--sub-light);
+  --line:var(--line-light);--green:var(--green-light);--soft:var(--soft-light);--orange:var(--orange-light);--stage:var(--stage-light);
+}
+@supports (color: light-dark(white, black)){
+  :root{
+    --bg:light-dark(var(--bg-light),var(--bg-dark));
+    --paper:light-dark(var(--paper-light),var(--paper-dark));
+    --ink:light-dark(var(--ink-light),var(--ink-dark));
+    --sub:light-dark(var(--sub-light),var(--sub-dark));
+    --line:light-dark(var(--line-light),var(--line-dark));
+    --green:light-dark(var(--green-light),var(--green-dark));
+    --soft:light-dark(var(--soft-light),var(--soft-dark));
+    --orange:light-dark(var(--orange-light),var(--orange-dark));
+    --stage:light-dark(var(--stage-light),var(--stage-dark));
+  }
+}
+*{box-sizing:border-box}
+body{max-width:1360px;margin:auto;padding:28px;background:var(--bg);color:var(--ink);accent-color:var(--green)}
+header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+h1{font-size:26px;line-height:1.3;margin:0 0 6px}
+h2{font-size:16px;margin:0 0 10px}
+p{margin:6px 0;color:var(--sub)}
+button,select,input,textarea{font:inherit;border:1px solid var(--line);border-radius:8px;padding:6px 11px;background:var(--paper);color:var(--ink)}
+button{cursor:pointer}
+button:hover{border-color:var(--green);background:var(--soft)}
+button.primary{background:var(--green);color:var(--paper);border-color:var(--green)}
+:root:has(> head > meta[name="color-scheme"][content="dark"]) button.primary{color:var(--bg-dark)}
+:focus-visible{outline:3px solid var(--green);outline-offset:3px}
+button:disabled{opacity:.5;cursor:default}
+.header-actions{display:flex;gap:8px;flex-wrap:wrap}
+.toolbar{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:16px 0}
+.toolbar label{display:flex;align-items:center;gap:7px}
+.muted{font-size:13px;color:var(--sub)}
+.panes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.pane,.issues{padding:16px;background:var(--paper);border:1px solid var(--line);border-radius:14px;min-width:0}
+.stage{background-color:var(--stage);background-image:linear-gradient(45deg,color-mix(in srgb,var(--line) 45%,transparent) 25%,transparent 25%),linear-gradient(-45deg,color-mix(in srgb,var(--line) 45%,transparent) 25%,transparent 25%),linear-gradient(45deg,transparent 75%,color-mix(in srgb,var(--line) 45%,transparent) 75%),linear-gradient(-45deg,transparent 75%,color-mix(in srgb,var(--line) 45%,transparent) 75%);background-size:24px 24px;background-position:0 0,0 12px,12px -12px,-12px 0;border-radius:10px;position:relative;border:1px solid var(--line)}
+.stage canvas{width:100%;display:block;image-rendering:pixelated}
+.caption{font-size:12px;overflow-wrap:anywhere;min-height:40px;margin-top:8px;color:var(--sub)}
+#timeline{flex:1;min-width:180px}
+#counter{font-variant-numeric:tabular-nums;min-width:160px}
+.issues{margin-top:20px}
+.issues textarea{width:100%;min-height:65px}
+.issues li{border-top:1px solid var(--line);padding:10px 0;display:flex;align-items:center;gap:15px}
+.issues li span{flex:1;white-space:pre-wrap;overflow-wrap:anywhere}
+.issues ul{list-style:none;padding:0}
+#status{min-height:26px;color:var(--green)}
+#source{overflow-wrap:anywhere}
+.file-label{border:1px solid var(--line);padding:5px 10px;border-radius:8px;background:var(--paper)}
+input[type=file]{max-width:260px;font-size:13px}
+dialog{max-width:600px;border:1px solid var(--line);border-radius:16px;padding:24px;background:var(--paper);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.45);backdrop-filter:blur(2px)}
+dialog h2{margin:0 0 10px;font-size:18px}
+dialog p{margin:8px 0;font-size:14px}
+dialog .dialog-actions{display:flex;justify-content:flex-end;margin-top:16px}
+@supports not (accent-color: auto){
+  input[type="checkbox"].visually-hidden{position:absolute!important;clip-path:inset(50%)!important;overflow:hidden!important;width:1px!important;height:1px!important;margin:-1px!important;padding:0!important;border:0!important;white-space:nowrap!important}
+  label.check-item{position:relative;padding-left:1.6rem;cursor:pointer}
+  input[type="checkbox"].visually-hidden + span::before{content:"";position:absolute;left:0;top:50%;transform:translateY(-50%);width:1.05rem;height:1.05rem;border:2px solid var(--line);background:var(--paper);border-radius:4px;box-sizing:border-box}
+  input[type="checkbox"].visually-hidden:checked + span::before{background:var(--green);border-color:var(--green)}
+  input[type="checkbox"].visually-hidden:checked + span::after{content:"✓";position:absolute;left:.2rem;top:50%;transform:translateY(-50%);color:var(--paper);font-size:.8rem;font-weight:700}
+  input[type="range"]{-webkit-appearance:none;appearance:none;background:transparent}
+  input[type="range"]::-webkit-slider-runnable-track{height:6px;background:var(--line);border-radius:4px}
+  input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;height:16px;width:16px;border-radius:50%;background:var(--green);margin-top:-5px}
+}
+@media(max-width:850px){body{padding:16px}.panes{grid-template-columns:1fr}.stage{max-width:480px;margin:auto}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>动画验收工作台</h1>
+    <p>并排检查原图、当前帧与修订前版本。共享背景、镜像和播放速度；标记问题帧后导出重绘清单。</p>
+    <p id="source" class="muted"></p>
+  </div>
+  <div class="header-actions">
+    <button id="themeToggle" type="button">切换深浅色</button>
+    <button id="openHelp" type="button">使用说明与快捷键</button>
+  </div>
+</header>
+<div class="toolbar">
+  <label>动作 <select id="action" aria-label="选择动作"></select></label>
+  <button id="play" class="primary">播放</button>
+  <button id="prev" aria-label="上一帧">← 上一帧</button>
+  <button id="next" aria-label="下一帧">下一帧 →</button>
+  <label>速度 <select id="speed"><option value="0.25">0.25 倍</option><option value="0.5">0.5 倍</option><option value="1" selected>1 倍</option><option value="2">2 倍</option></select></label>
+  <label class="check-item"><input id="mirror" class="visually-hidden" type="checkbox"><span>镜像</span></label>
+  <label>背景 <select id="background"><option value="checker">棋盘格</option><option value="#f9f6fc">浅色</option><option value="#302c3c">深色</option><option value="#8fa698">灰绿</option></select></label>
+</div>
+<div class="toolbar">
+  <label class="check-item"><input type="checkbox" id="guides" class="visually-hidden" checked><span>参考线</span></label>
+  <label class="check-item"><input type="checkbox" id="footGuide" class="visually-hidden" checked><span>脚底线</span></label>
+  <label class="check-item"><input type="checkbox" id="anchorGuide" class="visually-hidden" checked><span>锚点十字</span></label>
+  <label>脚底 Y <input id="foot" type="number" min="0" max="512" value="496" style="width:85px"></label>
+  <label>头部 Y <input id="head" type="number" min="0" max="512" value="100" style="width:85px"></label>
+  <label class="check-item"><input type="checkbox" id="compareMode" class="visually-hidden"><span>滑块对照</span></label>
+  <label>对照源 <select id="compareSource" aria-label="滑块对照源"><option value="reference">原图</option><option value="before">修订前快照</option></select></label>
+  <label>分割 <input id="compareSplit" type="range" min="0" max="100" value="50" style="width:110px" aria-label="对照分割线"></label>
+</div>
+<main class="panes">
+  <article class="pane"><h2>唯一人物原图</h2><div class="stage"><canvas id="reference" width="512" height="512" aria-label="原图对照"></canvas></div><div class="caption">reference_original.png · 等比完整显示，保留原始构图。</div></article>
+  <article class="pane"><h2>当前版本</h2><div class="stage"><canvas id="current" width="512" height="512" aria-label="当前动画帧"></canvas></div><div class="caption" id="currentCaption"></div></article>
+  <article class="pane"><h2>修订前版本</h2><div class="stage"><canvas id="before" width="512" height="512" aria-label="修订前动画帧"></canvas></div><div class="caption" id="beforeCaption">载入以前导出的素材快照即可比较，当前素材始终保留。</div></article>
+</main>
+<div class="toolbar"><input id="timeline" type="range" min="0" max="0" value="0" aria-label="逐帧定位"><output id="counter"></output></div>
+<div class="toolbar"><button id="snapshot">导出当前素材快照</button><label class="file-label">载入修订前快照 <input type="file" id="baseline" accept=".json,application/json"></label><button id="clearBaseline">移除对照</button></div>
+<p class="muted">快照包含原始 PNG、时长、锚点及 SHA256，用于保留修订前后版本；本页不覆盖项目素材。青色脚底 · 紫色头部 · 橙色锚点 · 粉色握点。</p>
+<section class="issues">
+  <h2>标记当前问题帧</h2>
+  <div class="toolbar">
+    <label>问题类型 <select id="type"><option>镜框漂移</option><option>脸部一致性</option><option>鞋底跳动</option><option>服装细节</option><option>锚点偏移</option><option>贴边握点</option><option>过渡衔接</option><option>其他</option></select></label>
+    <button id="mark" class="primary">标记此帧</button>
+    <button id="export">导出重绘清单</button>
+    <label class="file-label">恢复问题清单 <input type="file" id="restore" accept=".json,application/json"></label>
+  </div>
+  <label for="note">问题说明</label>
+  <textarea id="note" maxlength="600" placeholder="例如：第 3 帧镜框比前一帧偏高，请保持基准脸部。"></textarea>
+  <p class="muted">同一帧可标记不同问题；相同帧和类型再次标记会更新说明。清单只在本机保存，建议导出备份。</p>
+  <ul id="issueList"></ul>
+</section>
+<p id="status" role="status" aria-live="polite"></p>
+<dialog id="helpDialog" closedby="any" aria-labelledby="helpTitle">
+  <form method="dialog">
+    <h2 id="helpTitle">使用说明与已知限制</h2>
+    <p>先选择动作并暂停，拖动滑条或按左右箭头逐帧检查。输入框内的箭头保留原用途。播放期间两版使用同一时间轴和速度；逐帧时比较相同帧号。标记会暂停并固定当前帧。</p>
+    <p>勾选“滑块对照”后，可在“当前版本”画布上实时拖动分割线对比原图或修订前快照。</p>
+    <p>浏览器不允许本页直接重写本地素材。修订前快照与问题清单需要由你主动选取、导出，内容不上传网络。</p>
+    <div class="dialog-actions"><button type="submit" class="primary">关闭</button></div>
+  </form>
+</dialog>
+<script>
+const ASSETS=__ASSET_DATA__;
+if(ASSETS.pool){for(const c of ASSETS.clips)for(const f of c.frames)if(ASSETS.pool[f.url])f.url=ASSETS.pool[f.url];delete ASSETS.pool;}
+const $=id=>document.getElementById(id);
+let baseline=null,images=new Map(),playing=false,previous=performance.now(),position=0,frameIndex=0;
+let issues=[];const storageKey='pixelpet-review-issues-v1-'+ASSETS.revision;
+const status=text=>$('status').textContent=text;
+
+// Theme toggle (two-state: system default vs explicit override; never retroactively removes stored value)
+const schemeMeta=document.querySelector('meta[name="color-scheme"]');
+const schemeKey='pixelpet-workbench-scheme';
+const sysDark=()=>Boolean(window.matchMedia?.('(prefers-color-scheme: dark)').matches);
+const renderedScheme=()=>{const c=schemeMeta?.content;return(c==='light'||c==='dark')?c:(sysDark()?'dark':'light');};
+$('themeToggle').onclick=()=>{
+  const target=renderedScheme()==='dark'?'light':'dark';
+  const sys=sysDark()?'dark':'light';
+  try{if(target===sys)localStorage.removeItem(schemeKey);else localStorage.setItem(schemeKey,target);}catch{}
+  if(schemeMeta)schemeMeta.content=target===sys?'light dark':target;
+};
+window.addEventListener?.('storage',e=>{
+  if(e.key===schemeKey&&schemeMeta)schemeMeta.content=e.newValue??'light dark';
+});
+
+// Help dialog with light-dismiss fallback
+const helpDialog=$('helpDialog');
+$('openHelp').onclick=()=>helpDialog?.showModal?.();
+if(helpDialog&&!('closedBy'in(globalThis.HTMLDialogElement?.prototype||{}))){
+  helpDialog.addEventListener?.('click',event=>{
+    if(event.target!==helpDialog)return;
+    const rect=helpDialog.getBoundingClientRect();
+    const inside=rect.top<=event.clientY&&event.clientY<=rect.top+rect.height&&rect.left<=event.clientX&&event.clientX<=rect.left+rect.width;
+    if(!inside)helpDialog.close();
+  });
+}
+
+function persist(){try{localStorage.setItem(storageKey,JSON.stringify(issues));}catch{status('浏览器无法保存本地记录，请导出重绘清单。');}}
+try{const raw=JSON.parse(localStorage.getItem(storageKey)||'[]');if(Array.isArray(raw))issues=raw.slice(0,2000).filter(validIssue);}catch{}
+function validIssue(i){return i&&typeof i.action==='string'&&Number.isInteger(i.frame)&&i.frame>0&&i.frame<501&&typeof i.type==='string'&&i.type.length<=80&&typeof i.note==='string'&&i.note.length<=600&&typeof i.sha256==='string'&&/^[a-f0-9]{64}$/.test(i.sha256);}
+function download(name,value){const url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}
+function image(url){if(!images.has(url)){const img=new Image();img.onload=paint;img.onerror=()=>status('图像未能解码，请检查相对路径或快照文件。');img.src=url;images.set(url,img);}return images.get(url);}
+function current(){return ASSETS.clips[+$('action').value];}
+function atTime(clip,time){const total=clip.frames.reduce((n,f)=>n+f.ms,0);let elapsed=time%total;for(let i=0;i<clip.frames.length;i++){if(elapsed<clip.frames[i].ms)return i;elapsed-=clip.frames[i].ms;}return 0;}
+function startTime(clip,index){return clip.frames.slice(0,index).reduce((n,f)=>n+f.ms,0);}
+function pause(){playing=false;$('play').textContent='播放';}
+function seek(index){pause();const clip=current();frameIndex=Math.max(0,Math.min(clip.frames.length-1,index));position=startTime(clip,frameIndex);paint();}
+function line(ctx,y,color,label){ctx.strokeStyle=color;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(0,y+.5);ctx.lineTo(512,y+.5);ctx.stroke();ctx.fillStyle=color;ctx.font='14px sans-serif';ctx.fillText(label,8,Math.max(16,y-6));}
+function drawImg(ctx,url){const img=image(url);if(img.complete&&img.naturalWidth){ctx.save();if($('mirror').checked){ctx.translate(512,0);ctx.scale(-1,1);}const scale=Math.min(512/img.naturalWidth,512/img.naturalHeight),w=img.naturalWidth*scale,h=img.naturalHeight*scale;ctx.imageSmoothingEnabled=false;ctx.drawImage(img,(512-w)/2,(512-h)/2,w,h);ctx.restore();}}
+function draw(id,url,frame,clip,compareUrl){
+  const canvas=$(id),ctx=canvas.getContext('2d');ctx.clearRect(0,0,512,512);
+  if(compareUrl&&url){
+    const split=Math.round(512*(Math.max(0,Math.min(100,+$('compareSplit').value||50))/100));
+    ctx.save();ctx.beginPath();ctx.rect(0,0,split,512);ctx.clip();drawImg(ctx,compareUrl);ctx.restore();
+    ctx.save();ctx.beginPath();ctx.rect(split,0,512-split,512);ctx.clip();drawImg(ctx,url);ctx.restore();
+    ctx.strokeStyle='#396b57';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(split+.5,0);ctx.lineTo(split+.5,512);ctx.stroke();
+  }else if(url){drawImg(ctx,url);}
+  if($('guides').checked&&frame){
+    if($('footGuide').checked)line(ctx,Math.max(0,Math.min(512,+$('foot').value||0)),'#009eab','脚底');
+    line(ctx,Math.max(0,Math.min(512,+$('head').value||0)),'#9262ce','头部');
+    if($('anchorGuide').checked){
+      const anchor=frame.anchor||[256,496],ax=$('mirror').checked?512-anchor[0]:anchor[0];
+      ctx.strokeStyle='#d58429';ctx.beginPath();ctx.moveTo(ax-9,anchor[1]);ctx.lineTo(ax+9,anchor[1]);ctx.moveTo(ax,anchor[1]-9);ctx.lineTo(ax,anchor[1]+9);ctx.stroke();
+    }
+    if(clip.grip_x!=null){const x=$('mirror').checked?512-clip.grip_x:clip.grip_x;ctx.strokeStyle='#df507f';ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,512);ctx.stroke();ctx.fillStyle='#df507f';ctx.fillText('握点',x+5,35);}
+  }
+}
+function paint(){
+  const clip=current();if(!clip)return;const f=clip.frames[frameIndex];
+  draw('reference',ASSETS.reference);
+  const old=baseline?.clips.find(c=>c.action===clip.action);
+  const oldIndex=old?(playing?atTime(old,position):Math.min(frameIndex,old.frames.length-1)):0;
+  const bf=old?old.frames[oldIndex]:null;
+  let compareUrl=null;
+  if($('compareMode').checked){
+    compareUrl=$('compareSource').value==='before'?(bf?.url||null):ASSETS.reference;
+  }
+  draw('current',f.url,f,clip,compareUrl);
+  $('timeline').value=frameIndex;$('counter').textContent=`帧 ${frameIndex+1} / ${clip.frames.length} · ${f.ms} ms`;
+  $('currentCaption').textContent=`${clip.action} / ${f.name} · SHA256 ${f.sha256.slice(0,12)}`;
+  if(old){draw('before',bf.url,bf,old);$('beforeCaption').textContent=`${baseline.version} · 帧 ${oldIndex+1} / ${old.frames.length} · ${bf.sha256.slice(0,12)}`;}
+  else{draw('before',null);$('beforeCaption').textContent=baseline?'该快照未包含此动作。':'载入以前导出的素材快照即可比较，当前素材始终保留。';}
+}
+function renderIssues(){const list=$('issueList');list.replaceChildren();for(const item of issues){const li=document.createElement('li'),text=document.createElement('span'),go=document.createElement('button'),remove=document.createElement('button');text.textContent=`${item.action} · 第 ${item.frame} 帧 · ${item.type}\n${item.note}`;go.textContent='定位';go.onclick=()=>{const index=ASSETS.clips.findIndex(c=>c.action===item.action);if(index<0)return status('当前版本无此动作。');$('action').value=index;changeAction();seek(item.frame-1);};remove.textContent='删除标记';remove.onclick=()=>{issues=issues.filter(i=>i!==item);persist();renderIssues();};li.append(text,go,remove);list.append(li);}if(!issues.length){const li=document.createElement('li');li.textContent='尚未标记问题帧。';list.append(li);}}
+function changeAction(){pause();frameIndex=0;position=0;$('timeline').max=current().frames.length-1;paint();}
+for(const [i,c] of ASSETS.clips.entries()){const option=document.createElement('option');option.value=i;option.textContent=`${c.label} (${c.action})`;$('action').append(option);}
+$('source').textContent=`${ASSETS.version} · ${ASSETS.clips.length} 个动作 · 素材修订 ${ASSETS.revision.slice(0,16)}`;
+$('action').onchange=changeAction;$('play').onclick=()=>{playing=!playing;$('play').textContent=playing?'暂停':'播放';previous=performance.now();};
+$('prev').onclick=()=>seek(frameIndex-1);$('next').onclick=()=>seek(frameIndex+1);$('timeline').oninput=()=>seek(+$('timeline').value);
+for(const id of ['mirror','guides','footGuide','anchorGuide','foot','head','compareMode','compareSource','compareSplit'])$(id).oninput=paint;
+$('background').onchange=()=>{for(const stage of document.querySelectorAll('.stage')){stage.style.backgroundImage=$('background').value==='checker'?'':'none';stage.style.backgroundColor=$('background').value==='checker'?'':$('background').value;}};
+$('snapshot').onclick=()=>{download('PixelPet-assets-'+ASSETS.revision.slice(0,12)+'.json',ASSETS);status('已导出当前素材快照；重绘前后分别保存，可随时载入对照。');};
+const safeAssetUrl=u=>typeof u==='string'&&u.length<=3000000&&(/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(u)||/^\.\.\/assets\/[A-Za-z0-9_-]+\/[A-Za-z0-9_.-]+\.png$/.test(u));
+function validateSnapshot(data){if(!data||data.format!=='pixelpet-review-assets-v1'||typeof data.version!=='string'||data.version.length>120||!Array.isArray(data.clips)||!data.clips.length||data.clips.length>100)throw Error('快照格式不正确');let count=0;for(const c of data.clips){if(typeof c.action!=='string'||c.action.length>80||!Array.isArray(c.frames)||!c.frames.length||c.frames.length>500)throw Error('动作格式不正确');if(c.grip_x!=null&&(!Number.isFinite(c.grip_x)||c.grip_x<0||c.grip_x>512))throw Error('握点格式不正确');for(const f of c.frames){if(++count>500||!safeAssetUrl(f.url)||!Number.isFinite(f.ms)||f.ms<10||f.ms>10000||typeof f.sha256!=='string'||!/^[a-f0-9]{64}$/.test(f.sha256)||!Array.isArray(f.anchor)||f.anchor.length!==2||!f.anchor.every(v=>Number.isFinite(v)&&v>=0&&v<=512))throw Error('帧数据不正确');}}return data;}
+async function validateImages(data){for(const c of data.clips)for(const f of c.frames){const img=new Image();img.src=f.url;await img.decode();if(img.naturalWidth!==512||img.naturalHeight!==512)throw Error('快照帧必须为 512×512');if(f.url.startsWith('data:')){const bytes=Uint8Array.from(atob(f.url.split(',')[1]),c=>c.charCodeAt(0));if(crypto.subtle){const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');if(hash!==f.sha256)throw Error('快照 SHA256 不匹配');}}}}
+$('baseline').onchange=async e=>{try{const file=e.target.files[0];if(!file)return;if(file.size>80000000)throw Error('快照超过 80 MB');pause();status('正在验证修订前快照…');const data=validateSnapshot(JSON.parse(await file.text()));await validateImages(data);baseline=data;images=new Map();paint();status('已载入修订前快照，当前素材保持不变。');}catch(err){status('载入失败：'+err.message+'；原有对照保持不变。');}finally{e.target.value='';}};
+$('clearBaseline').onclick=()=>{baseline=null;images=new Map();paint();status('已移除修订前对照。');};
+$('mark').onclick=()=>{pause();paint();const c=current(),f=c.frames[frameIndex],type=$('type').value;const item={action:c.action,frame:frameIndex+1,file:f.name,sha256:f.sha256,type,note:$('note').value.trim().slice(0,600),revision:ASSETS.revision,version:ASSETS.version,at:new Date().toISOString(),view:{mirror:$('mirror').checked,background:$('background').value,speed:+$('speed').value,foot:+$('foot').value,head:+$('head').value}};const index=issues.findIndex(i=>i.action===item.action&&i.frame===item.frame&&i.type===type);if(index>=0)issues[index]=item;else if(issues.length<2000)issues.push(item);else return status('问题标记已达 2000 条，请先导出并清理。');persist();renderIssues();status(`已标记 ${c.label} 第 ${frameIndex+1} 帧：${type}`);};
+$('export').onclick=()=>download('PixelPet-redraw-issues.json',{format:'pixelpet-review-issues-v1',revision:ASSETS.revision,version:ASSETS.version,exported:new Date().toISOString(),issues});
+$('restore').onchange=async e=>{try{const file=e.target.files[0];if(!file)return;if(file.size>5000000)throw Error('清单超过 5 MB');const data=JSON.parse(await file.text());if(data.format!=='pixelpet-review-issues-v1'||data.revision!==ASSETS.revision||!Array.isArray(data.issues)||data.issues.length>2000||!data.issues.every(validIssue))throw Error('清单格式或素材修订不匹配');for(const i of data.issues){const c=ASSETS.clips.find(c=>c.action===i.action);if(!c||c.frames[i.frame-1]?.sha256!==i.sha256)throw Error('清单帧与当前素材不一致');}const merged=[...issues];for(const i of data.issues){const at=merged.findIndex(x=>x.action===i.action&&x.frame===i.frame&&x.type===i.type);if(at>=0)merged[at]=i;else merged.push(i);}if(merged.length>2000)throw Error('合并后超过 2000 条');issues=merged;persist();renderIssues();status('已恢复问题清单。');}catch(err){status('恢复失败：'+err.message+'；原标记保持不变。');}finally{e.target.value='';}};
+document.addEventListener('keydown',e=>{if(['INPUT','TEXTAREA','SELECT','BUTTON'].includes(e.target.tagName)||e.ctrlKey||e.altKey||e.metaKey)return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();seek(frameIndex+(e.key==='ArrowLeft'?-1:1));}});
+function tick(now){const dt=Math.min(250,Math.max(0,now-previous));previous=now;if(playing){position+=dt*+$('speed').value;frameIndex=atTime(current(),position);paint();}requestAnimationFrame(tick);}
+changeAction();renderIssues();requestAnimationFrame(tick);
+</script>
+</body>
+</html>

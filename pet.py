@@ -13,10 +13,11 @@ def smoke_test(report_path):
     from src.native_app import PetApp
     from src.native_model import ROOT, DATA_DIR, save_session, load_session
     from src.behavior import FocusSession
+    from src.version import VERSION
     app = PetApp(test_mode=True, preview=True)
     try:
         counts = {a: len(f) for a, f in app.library.frames.items()}
-        assert sum(counts.values()) == 71
+        assert sum(counts.values()) == 99 and {'focusSit', 'notice', 'drinkTea', 'wave'} <= set(counts)
         assert n.user.GetWindowLongPtrW(app.hwnd, -20) & 0x40000
         assert n.user.SendMessageW(app.hwnd, 0x7f, 1, 0) == app.icon_big
         for action, frames in app.library.frames.items():
@@ -25,6 +26,8 @@ def smoke_test(report_path):
                 app.player.index = index
                 app.render(force=True)
         if "--headless-smoke" in sys.argv:
+            import math
+            from src.action_catalog import CATALOG
             assert app.player.cycle_intervals['peek']==10
             app.player.play('peek')
             app.player.advance(3.5)
@@ -47,10 +50,32 @@ def smoke_test(report_path):
             assert app.cache.bytes<=app.cache.byte_budget
             app.overlay.update()
             assert not n.user.IsWindowVisible(app.hwnd)
+            workbench=ROOT/'docs/动画验收工作台.html'
+            assert workbench.is_file() and workbench.stat().st_size>1000000
+            before=app.settings_values()
+            app.scene.presentation=True;app.configure_animation_cycles()
+            assert app.panel_suppressed and math.isinf(app.player.cycle_intervals['idle'])
+            app.scene.presentation=False;app.configure_animation_cycles()
+            assert app.settings_values()==before and app.session.paused
+            for action in CATALOG:
+                app.director.request('idle',app.director.DRAG,force=True,now=99)
+                assert app.director.request(action,once=True,now=100),action
+                for _ in range(250):app.director.advance(.1)
+                assert app.player.action=='idle' and not app.director.pending,action
+            from src.companion import Proximity, VariantPicker
+            from src.updater import compare
+            assert app.notes.add('smoke-note')[0] and app.complete_note(0)
+            assert app.stats.credit('smoke-s1','focus',300) and not app.stats.credit('smoke-s1','focus',300)
+            prox=Proximity();assert prox.update(.5,0) is None and prox.update(.5,2.1)=='enter'
+            vp=VariantPicker();seq=[vp.pick({'a':2,'b':2}) for _ in range(40)]
+            assert not any(a==b==c for a,b,c in zip(seq,seq[1:],seq[2:]))
+            assert compare(VERSION,'v0.99.0')==-1
             report_path.parent.mkdir(parents=True,exist_ok=True)
-            report_path.write_text(json.dumps({"ok":True,"frozen":bool(getattr(sys,"frozen",False)),
+            report_path.write_text(json.dumps({"ok":True,"version":VERSION,"frozen":bool(getattr(sys,"frozen",False)),
                 "headless":True,"actions":counts,"countdown_render":True,"icon_handles":True,
                 "animation_timing":True,
+                "p1_scene_restore":True,"p1_one_shot_actions":len(CATALOG),"workbench_bytes":workbench.stat().st_size,
+                "v11_modules":True,
                 "session_roundtrip":True,"cache_bytes":app.cache.bytes,"cache_budget":app.cache.byte_budget,
                 "dpi":app.dpi,"monitors":app.displays,
                 "resources":str(ROOT),"settings":str(DATA_DIR)},ensure_ascii=False,indent=2),encoding="utf-8")

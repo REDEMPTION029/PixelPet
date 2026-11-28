@@ -14,3 +14,4 @@ docs/cleanup_record.json
 !.env.example
 *.pem
 *.key
+assets/sheets/candidates/

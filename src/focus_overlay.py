@@ -2,8 +2,10 @@
 import ctypes as C
 from collections import OrderedDict
 import logging
+import time
 from . import native_api as n
 from .desktop_state import PanelFade
+from .motion import ease_out_pop
 
 F = C.c_float
 
@@ -140,6 +142,7 @@ class FocusOverlay:
         self.app=app;self.fade=PanelFade();self.painter=PanelPainter();self.last=None
         self.position=(0,0);self.top_cache={}
         self.scale=1
+        self.shown_at=0.0;self.was_visible=False;self.enter_seconds=0.15
         self.callback=n.WNDPROC(self.dispatch)
         self.definition=n.WNDCLASS(lpfnWndProc=self.callback,hInstance=app.class_instance,lpszClassName=self.CLASS)
         n.checked(n.user.RegisterClassW(C.byref(self.definition)))
@@ -152,8 +155,16 @@ class FocusOverlay:
         app=self.app
         active=app.session.phase in ("focus","break")
         strength=self.fade.strength
-        if not n.user.IsWindowVisible(app.hwnd) or not active:
+        if not n.user.IsWindowVisible(app.hwnd) or not active or app.panel_suppressed:
+            self.was_visible=False
             n.user.ShowWindow(self.hwnd,0);return
+        now=time.monotonic()
+        if not self.was_visible:
+            self.shown_at=now
+            self.was_visible=True
+        enter_t=1.0 if app.motion_reduced else min(1.0,max(0.0,(now-self.shown_at)/self.enter_seconds))
+        enter_e=ease_out_pop(enter_t)
+        enter_alpha=255 if app.motion_reduced else max(32,round(255*enter_e))
         remaining=app.session.remaining
         frame_key=(app.player.action,app.player.index)
         if frame_key not in self.top_cache:
@@ -168,10 +179,13 @@ class FocusOverlay:
         centre=max(left+40,min(right-40,app.x+app.width/2))
         x=max(left+4,min(round(centre-width/2),right-width-4))
         y=round(head-height-8)
-        if y<top+4:y=min(bottom-height-4,round(app.y+app.height+8))
-        key=(remaining,app.session.phase,app.session.paused,round(strength*16),x,y,app.topmost,self.scale)
+        below=y<top+4
+        if below:y=min(bottom-height-4,round(app.y+app.height+8))
+        offset_y=0 if app.motion_reduced else round((1.0-enter_e)*8*self.scale)
+        y=y-offset_y if below else y+offset_y
+        key=(remaining,app.session.phase,app.session.paused,round(strength*16),x,y,app.topmost,self.scale,enter_alpha//8)
         if key!=self.last:
-            self.painter.surface(remaining,app.session.phase,app.session.paused,strength,self.scale).display(self.hwnd,x,y)
+            self.painter.surface(remaining,app.session.phase,app.session.paused,strength,self.scale).display(self.hwnd,x,y,alpha=enter_alpha)
             n.user.SetWindowPos(self.hwnd,n.W.HWND(-1 if app.topmost else -2),0,0,0,0,0x13)
             self.position=(x,y);self.last=key
         n.user.ShowWindow(self.hwnd,4)
