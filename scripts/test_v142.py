@@ -91,12 +91,11 @@ def window_checks():
         app.capsule.trigger_slot(2)
         assert not app.capsule.visible and app.care.data['teas'] == 1
 
-        # 3. SettingsPanel, AdvancedSettingsPanel, TimingSettingsPanel paint & multi-DPI bounds
+        # 3. SettingsPanel & TimingSettingsPanel paint & multi-DPI bounds
         app.command(12)
-        app.settings.show_advanced()
         app.settings.dispatch(app.settings.hwnd, 0x111, 102, 0)
         pw = n.bind(n.user, 'PrintWindow', n.W.BOOL, n.W.HWND, n.W.HDC, n.W.UINT)
-        for panel in (app.settings, app.settings.advanced, app.settings.timing):
+        for panel in (app.settings, app.settings.timing):
             style = n.user.GetWindowLongPtrW(panel.hwnd, -16)
             assert (style & 0x02000000) and (style & 0x04000000), (panel.CLASS, hex(style))
             r = n.W.RECT(); n.user.GetClientRect(panel.hwnd, C.byref(r))

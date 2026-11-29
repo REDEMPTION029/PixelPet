@@ -83,21 +83,21 @@ def window_checks():
         app.command(42)
         assert abs(app.opacity - 1.0) < 0.01 and app.last_render[6] == 255
 
-        # 3. Settings & Advanced panels with new opacity/wellness/autostart fit all DPIs.
+        # 3. Unified Settings panel with opacity/wellness/autostart fits all DPIs.
         app.command(12)
-        app.settings.show_advanced()
-        for panel in (app.settings, app.settings.advanced):
+        for page in app.settings.PAGES:
+            app.settings.show_page(page)
             for dpi in (96, 120, 144, 192):
-                panel.layout(n.work_area(app.x, app.y), dpi)
+                app.settings.layout(n.work_area(app.x, app.y), dpi)
                 client = n.W.RECT()
-                n.user.GetClientRect(panel.hwnd, C.byref(client))
+                n.user.GetClientRect(app.settings.hwnd, C.byref(client))
                 origin = n.W.POINT()
-                n.user.ClientToScreen(panel.hwnd, C.byref(origin))
-                for i, h in panel.controls.items():
+                n.user.ClientToScreen(app.settings.hwnd, C.byref(origin))
+                for i, h in app.settings.controls.items():
                     rect = n.W.RECT()
                     n.user.GetWindowRect(h, C.byref(rect))
-                    assert rect.right - origin.x <= client.right + 1, (panel.CLASS, dpi, i)
-                    assert rect.bottom - origin.y <= client.bottom + 1, (panel.CLASS, dpi, i)
+                    assert rect.right - origin.x <= client.right + 1, (app.settings.CLASS, page, dpi, i)
+                    assert rect.bottom - origin.y <= client.bottom + 1, (app.settings.CLASS, page, dpi, i)
         app.settings.hide()
         print('PASS v0.12 native: cartoon GDI+ speech bubble, opacity alpha, calibrated anchors, wellness, multi-DPI panels')
     finally:

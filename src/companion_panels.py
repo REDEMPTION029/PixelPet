@@ -7,123 +7,15 @@ import time
 from . import native_api as n
 from .action_pack import PackError, ROLES, export_template
 from .native_model import DATA_DIR, ROOT
-from .settings_panel import SettingsPanel
+from .settings_panel import DialogBase
+from .todo_panel import TodoPanel as NotesPanel, _fill_listbox
 from .updater import RELEASES_PAGE, backup_private_data, describe, fetch_latest
 from .version import VERSION
 
 UPDATE_RESULT = 0x8010
 
 
-def _read_text(hwnd, limit=256):
-    buf = C.create_unicode_buffer(limit)
-    n.user.SendMessageW(hwnd, 0x0D, limit, C.cast(buf, C.c_void_p).value)
-    return buf.value
-
-
-def _fill_listbox(hwnd, items, select=0):
-    n.user.SendMessageW(hwnd, 0x184, 0, 0)  # LB_RESETCONTENT
-    for item in items:
-        text = C.c_wchar_p(item)
-        n.user.SendMessageW(hwnd, 0x180, 0, C.cast(text, C.c_void_p).value)  # LB_ADDSTRING
-    if items:
-        n.user.SendMessageW(hwnd, 0x186, max(0, min(select, len(items) - 1)), 0)  # LB_SETCURSEL
-
-
-class NotesPanel(SettingsPanel):
-    """Compact on-demand notes popup anchored beside the character."""
-    CLASS = 'PixelPetNotesV1'
-    DESIGN_W, DESIGN_H = 340, 390
-
-    def show(self):
-        if self.create('PixelPet · 小便签'):
-            self.control('STATIC', '今日小任务 · 本地保存', 0, 18, 14, 304, 26, 1)
-            self.control('EDIT', '', 0x10000 | 0x800000 | 0x80, 18, 48, 224, 28, 41)
-            n.user.SendMessageW(self.controls[41], 0xC5, 60, 0)  # EM_LIMITTEXT
-            self.control('BUTTON', '添加', 0x10001, 250, 47, 72, 30, 104)
-            self.control('LISTBOX', '', 0x10000 | 0x200000 | 0x800000 | 0x1 | 0x100, 18, 88, 304, 184, 42)
-            self.control('BUTTON', '完成', 0x10000, 18, 282, 70, 30, 105)
-            self.control('BUTTON', '重开', 0x10000, 96, 282, 70, 30, 106)
-            self.control('BUTTON', '删除', 0x10000, 174, 282, 70, 30, 107)
-            self.control('BUTTON', '收起', 0x10000, 252, 282, 70, 30, 101)
-            self.control('STATIC', '勾选完成后她会小小庆祝；最多 8 条，仅保存你输入的内容。', 0, 18, 322, 304, 54, 3, role='muted')
-        self.refresh()
-        self.place_beside_pet()
-        n.user.ShowWindow(self.hwnd, 5)
-        n.user.SetForegroundWindow(self.hwnd)
-        n.user.SetFocus(self.controls[41])
-        n.user.SendMessageW(self.hwnd, 0x127, (3 << 16) | 2, 0)
-        self.repaint()
-
-    def place_beside_pet(self):
-        app = self.app
-        area = app.edge.area if app.edge.side else n.work_area(app.x + app.width / 2, app.y + app.height / 2)
-        left, top, right, bottom = area
-        self.layout(area, app.dpi)
-        rect = n.W.RECT()
-        n.user.GetWindowRect(self.hwnd, C.byref(rect))
-        w, h = rect.right - rect.left, rect.bottom - rect.top
-        if app.edge.side == 'left':
-            x = left + round(app.width * .62) + 8
-        elif app.edge.side == 'right':
-            x = right - round(app.width * .62) - w - 8
-        elif app.x - left > right - (app.x + app.width):
-            x = round(app.x - w - 10)
-        else:
-            x = round(app.x + app.width + 10)
-        y = round(app.y + (app.height - h) / 2)
-        self.layout(area, app.dpi, max(left + 4, min(x, right - w - 4)), max(top + 4, min(y, bottom - h - 4)))
-
-    def refresh(self, select=0):
-        lines = self.app.notes.lines()
-        _fill_listbox(self.controls[42], lines, select)
-
-    def selected(self):
-        index = n.user.SendMessageW(self.controls[42], 0x188, 0, 0)  # LB_GETCURSEL
-        return index if 0 <= index < len(self.app.notes.notes) else -1
-
-    def dispatch(self, hwnd, message, wp, lp):
-        try:
-            if message == 0x400:
-                return 0x534B0000 | 104
-            if message == 0x111:
-                command, notify = wp & 0xffff, wp >> 16
-                if command == 104:
-                    ok, msg = self.app.notes.add(_read_text(self.controls[41], 128))
-                    if ok:
-                        n.user.SetWindowTextW(self.controls[41], '')
-                        self.refresh(len(self.app.notes.notes) - 1)
-                    n.user.SetWindowTextW(self.controls[3], msg)
-                    return 0
-                if command == 105 or (command == 42 and notify == 2):
-                    idx = self.selected()
-                    if idx < 0:
-                        n.user.SetWindowTextW(self.controls[3], '请先选中一条便签。')
-                    elif self.app.complete_note(idx):
-                        self.refresh(idx)
-                        n.user.SetWindowTextW(self.controls[3], '已完成！继续保持自己的节奏。')
-                    else:
-                        n.user.SetWindowTextW(self.controls[3], '这一条已经完成啦。')
-                    return 0
-                if command == 106:
-                    idx = self.selected()
-                    if idx >= 0 and self.app.notes.reopen(idx):
-                        self.refresh(idx)
-                        n.user.SetWindowTextW(self.controls[3], '已重新打开这条便签。')
-                    return 0
-                if command == 107:
-                    idx = self.selected()
-                    if idx >= 0 and self.app.notes.remove(idx):
-                        self.refresh(max(0, idx - 1))
-                        n.user.SetWindowTextW(self.controls[3], '已删除。')
-                    return 0
-        except Exception:
-            logging.exception('Notes panel event failed')
-            if 3 in self.controls:
-                n.user.SetWindowTextW(self.controls[3], '操作失败，请稍后重试。')
-        return super().dispatch(hwnd, message, wp, lp)
-
-
-class StatsPanel(SettingsPanel):
+class StatsPanel(DialogBase):
     """Offline focus review panel with two-step clear confirmation."""
     CLASS = 'PixelPetFocusStatsV1'
     DESIGN_W, DESIGN_H = 390, 520
@@ -165,7 +57,7 @@ class StatsPanel(SettingsPanel):
         return super().dispatch(hwnd, message, wp, lp)
 
 
-class PacksPanel(SettingsPanel):
+class PacksPanel(DialogBase):
     """Import, enable, disable, roll back and remove data-only action packs."""
     CLASS = 'PixelPetActionPacksV1'
     DESIGN_W, DESIGN_H = 390, 520
@@ -290,7 +182,7 @@ class PacksPanel(SettingsPanel):
         return super().dispatch(hwnd, message, wp, lp)
 
 
-class UpdatePanel(SettingsPanel):
+class UpdatePanel(DialogBase):
     """Explicit update check + private data backup + manual browser download."""
     CLASS = 'PixelPetUpdatePanelV1'
     DESIGN_W, DESIGN_H = 390, 520
@@ -372,7 +264,7 @@ class UpdatePanel(SettingsPanel):
         return super().dispatch(hwnd, message, wp, lp)
 
 
-class CarePanel(SettingsPanel):
+class CarePanel(DialogBase):
     """Gentle zero-punishment companion affection & treat panel."""
     CLASS = 'PixelPetCareV1'
     DESIGN_W, DESIGN_H = 380, 420

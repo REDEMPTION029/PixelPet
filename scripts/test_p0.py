@@ -128,7 +128,7 @@ def window_checks():
                 n.checked(n.gdi.GetTextExtentPoint32W(dc,label,len(label),C.byref(size)))
                 assert size.cx<=round(timing.rects[i][2]*timing.factor)-8,(label,size.cx)
         finally:n.gdi.SelectObject(dc,old);n.gdi.DeleteDC(dc)
-        timing.dispatch(timing.hwnd,0x111,110,0)
+        timing.dispatch(timing.hwnd,0x111,103,0)
         assert app.animation_timing.frequency==1 and app.animation_timing.intervals==before_intervals
         n.user.SendMessageW(timing.controls[20],0x14E,FREQUENCIES.index(.5),0)
         n.user.SendMessageW(timing.controls[22],0x14E,INTERVAL_CHOICES.index(10),0)

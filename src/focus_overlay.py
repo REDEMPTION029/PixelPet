@@ -65,11 +65,12 @@ class PanelPainter:
         self.fonts.append((font,family))
         return font
 
-    def surface(self,remaining,phase,paused,strength,scale=1):
+    def surface(self,remaining,phase,paused,strength,scale=1,task_title=''):
         level=round(strength*16)
         scale=round(scale,3)
+        short_title=(task_title[:11]+'…') if len(task_title)>12 else task_title
         width,height=round(self.W*scale),round(self.H*scale)
-        key=(remaining,phase,paused,level,scale)
+        key=(remaining,phase,paused,level,scale,short_title)
         if key in self.cache:
             self.cache.move_to_end(key)
             return self.cache[key]
@@ -99,7 +100,7 @@ class PanelPainter:
                         n.gdip.GdipFillPath(graphics,fill,path)
                     finally:
                         n.gdip.GdipDeletePath(path);n.gdip.GdipDeleteBrush(fill)
-                title="休息一下" if phase=="break" else ("准备好了吗" if phase in ("idle","ready") else "一起专注")
+                title="休息一下" if phase=="break" else ("准备好了吗" if phase in ("idle","ready") else (f"专注 · {short_title}" if short_title else "一起专注"))
                 if paused:title+=" · 已暂停"
                 text(title,self.text,16,8,215,23,0x79658D,round(255*level/16))
                 minutes,seconds=divmod(remaining,60)
@@ -183,9 +184,11 @@ class FocusOverlay:
         if below:y=min(bottom-height-4,round(app.y+app.height+8))
         offset_y=0 if app.motion_reduced else round((1.0-enter_e)*8*self.scale)
         y=y-offset_y if below else y+offset_y
-        key=(remaining,app.session.phase,app.session.paused,round(strength*16),x,y,app.topmost,self.scale,enter_alpha//8)
+        note=app.notes.active_focus_note()
+        task_title=note['text'] if (note and app.session.phase=='focus') else ''
+        key=(remaining,app.session.phase,app.session.paused,round(strength*16),x,y,app.topmost,self.scale,enter_alpha//8,task_title)
         if key!=self.last:
-            self.painter.surface(remaining,app.session.phase,app.session.paused,strength,self.scale).display(self.hwnd,x,y,alpha=enter_alpha)
+            self.painter.surface(remaining,app.session.phase,app.session.paused,strength,self.scale,task_title=task_title).display(self.hwnd,x,y,alpha=enter_alpha)
             n.user.SetWindowPos(self.hwnd,n.W.HWND(-1 if app.topmost else -2),0,0,0,0,0x13)
             self.position=(x,y);self.last=key
         n.user.ShowWindow(self.hwnd,4)

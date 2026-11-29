@@ -46,6 +46,7 @@ jobs:
           python scripts/test_v13.py
           python scripts/test_v14.py
           python scripts/test_v142.py
+          python scripts/test_v15.py
           node scripts/test_workbench.js
 
       - name: Build Windows executable and release bundle

@@ -15,3 +15,6 @@ docs/cleanup_record.json
 *.pem
 *.key
 assets/sheets/candidates/
+docs/*.md
+PixelPet_*.md
+CHANGELOG.md

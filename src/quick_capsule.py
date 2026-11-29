@@ -85,7 +85,7 @@ class CapsulePainter:
                     n.gdip.GdipDeletePen(pen)
                     n.gdip.GdipDeletePath(bg_path)
 
-                labels = ('暂停' if focusing else '专注', '便签', '热茶', '设置')
+                labels = ('暂停' if focusing else '专注', '待办', '热茶', '设置')
                 slot_w = (self.W - self.PAD * 2) / 4.0
                 for idx, label in enumerate(labels):
                     sx = self.PAD + idx * slot_w + 2

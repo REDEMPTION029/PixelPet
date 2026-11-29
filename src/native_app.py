@@ -23,7 +23,7 @@ from .wellness import WellnessReminder
 from .window_perch import WindowPerch
 from .care import CareState, TEA_LINES, SNACK_LINES
 from . import autostart
-from .scene import SceneState, PRESETS, MODE_LABELS
+from .scene import SceneState, PRESETS, MODE_LABELS, SCENE_BUDGETS
 from .desktop_state import DragInertia, EdgeDock, horizontal_clip, mirrored_for, inward_direction, fitted_scale, clamped_position, dragged_position
 
 TITLE = "PixelPet · 原生桌宠"
@@ -292,6 +292,9 @@ class PetApp:
 
     def set_scene_mode(self, mode):
         if mode not in PRESETS:return False
+        if mode in SCENE_BUDGETS:
+            self.auto_budget = SCENE_BUDGETS[mode]
+            self.scheduler.budget = self.auto_budget
         return self.apply_animation_settings({**PRESETS[mode], 'scene_mode': mode})
 
     def queue_gallery_action(self, action):
@@ -412,21 +415,32 @@ class PetApp:
         self.scheduler.note('动作包', f'已移除 {pack_id}')
         return True, '已移除动作包（原人物不受影响）。'
 
-    def complete_note(self, index):
-        if not self.notes.complete(index):
-            return False
+    def _celebrate_note_done(self):
         self.care.record('task')
+        if self.overlay:
+            self.overlay.update()
         mode = self.celebration.decide(scene_quiet=self.scene.quiet, focusing=self.session.quiet, reduced=self.motion_reduced)
         if mode == 'happy':
             self.director.last_user = -math.inf
             self.play('happy', once=True, priority=Director.USER)
             self.say(speech.line('task_done'))
-            self.scheduler.note('完成便签', '播放简短庆祝动作')
+            self.scheduler.note('完成待办', '播放简短庆祝动作')
         elif mode == 'bubble':
             self.say(speech.line('task_done'))
-            self.scheduler.note('完成便签', '冷却或安静状态：降级为轻文字回应')
+            self.scheduler.note('完成待办', '冷却或安静状态：降级为轻文字回应')
         else:
-            self.scheduler.note('完成便签', '勿扰中：静默记录，不打断演示或全屏')
+            self.scheduler.note('完成待办', '勿扰中：静默记录，不打断演示或全屏')
+
+    def complete_note(self, index):
+        if not self.notes.complete(index):
+            return False
+        self._celebrate_note_done()
+        return True
+
+    def complete_note_by_id(self, note_id):
+        if not self.notes.complete_by_id(note_id):
+            return False
+        self._celebrate_note_done()
         return True
 
     def notice_action(self):
@@ -928,6 +942,10 @@ class PetApp:
                     self.stats.credit(self.session.session_id, 'focus', self.session.planned)
                     self.care.record('focus')
                 self.stats.credit(self.session.session_id, 'break')
+            if event in ('focus_done', 'break_done'):
+                self.notes.set_focus_task(None)
+                if self.settings and self.settings.notes and self.settings.notes.hwnd and n.user.IsWindowVisible(self.settings.notes.hwnd):
+                    self.settings.notes.refresh()
             if self.player.action in self.focus_sit_actions() or self.director.intent in self.focus_sit_actions():
                 self.director.request('idle', Director.SESSION, now=now)
             self.pending_notice = event
@@ -1164,17 +1182,26 @@ class PetApp:
             self.tray.uFlags = old
             self.tray_label = label
 
-    def begin_focus(self, minutes=None):
+    def begin_focus(self, minutes=None, note_id=None):
         self.manual_panel_until = time.monotonic() + 8
         self.pending_notice=None
+        self.notes.set_focus_task(note_id)
         self.session.start(self.focus_minutes if minutes is None else minutes,self.break_minutes)
         self.save_progress()
         self.play("adjustGlasses", once=True, priority=Director.SESSION)
-        self.say(speech.line("focus_start"))
+        task = self.notes.active_focus_note()
+        self.say(f'开始专注：{task["text"]}' if task else speech.line("focus_start"))
         self.last_interact = time.monotonic()
         self.overlay.touch();self.overlay.update()
 
+    def focus_note(self, note_id):
+        if not self.notes.set_focus_task(note_id):
+            return False
+        self.begin_focus(note_id=note_id)
+        return True
+
     def apply_settings(self, values):
+        explicit_budget = 'auto_budget' in values and values['auto_budget'] != self.auto_budget
         values=validate_config({**self.settings_values(),**values})
         if values['mouse_passthrough'] and not self.tray:
             self.add_tray()
@@ -1183,6 +1210,7 @@ class PetApp:
                 return False
         self.auto_move, self.idle_chat = values["auto_move"], values["idle_chat"]
         self.auto_sleep, self.chat_interval = values["auto_sleep"], values["chat_interval"]
+        self.auto_random = values["auto_random"]
         self.topmost = values["topmost"]
         self.edge_peek=values["edge_peek"]
         self.clock_sound=values["clock_sound"]
@@ -1193,11 +1221,13 @@ class PetApp:
         self.reduce_motion=values['reduce_motion']
         if values['scene_mode'] != self.scene_mode and values['scene_mode'] in PRESETS:
             self.animation_timing=AnimationTiming({**values,**PRESETS[values['scene_mode']]})
+            self.auto_budget = values['auto_budget'] if explicit_budget else SCENE_BUDGETS.get(values['scene_mode'], values['auto_budget'])
+        else:
+            self.auto_budget = values['auto_budget']
         self.scene_mode=values['scene_mode']
         self.fullscreen_dnd=values['fullscreen_dnd']
         self.dnd_hide_panel=values['dnd_hide_panel']
         self.dnd_mute_sound=values['dnd_mute_sound']
-        self.auto_budget=values['auto_budget']
         self.opacity=values['opacity']
         if values['wellness_minutes'] != self.wellness_minutes:
             self.wellness_minutes=values['wellness_minutes']
@@ -1283,9 +1313,9 @@ class PetApp:
             items += [
                 (13, self.session.label),
                 (14, f"开始专注 · {self.focus_minutes} 分钟"),
-                ('专注与便签', [(15, '短时专注 · 5 分钟'), (16, '暂停 / 继续计时'), (17, '结束本轮计时'),
+                ('专注计时', [(15, '短时专注 · 5 分钟'), (16, '暂停 / 继续计时'), (17, '结束本轮计时'),
                                (21, '时钟提示音'), (0, ''), (38, '本地专注回顾…')]),
-                (37, f'小便签（{self.notes.open_count} 待办）…'),
+                (37, f'待办清单（{self.notes.open_count} 待办）…'),
                 (53, '快捷操作胶囊（中键）'),
                 (0, ''),
                 ('动作与互动', [(2, '说句话'), (3, '开心跳跃'), (18, '扶眼镜'), (46, '喝杯热茶'), (47, '挥手打招呼'),
@@ -1363,6 +1393,9 @@ class PetApp:
             if self.session.phase == 'focus':
                 self.stats.credit(self.session.session_id, 'partial', self.session.focused_seconds())
             self.session.stop()
+            self.notes.set_focus_task(None)
+            if self.settings and self.settings.notes and self.settings.notes.hwnd and n.user.IsWindowVisible(self.settings.notes.hwnd):
+                self.settings.notes.refresh()
             if self.player.action in self.focus_sit_actions() or self.director.intent in self.focus_sit_actions():
                 self.play('idle', priority=Director.SESSION)
             self.save_progress()

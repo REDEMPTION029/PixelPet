@@ -60,17 +60,20 @@ def main():
     release = ROOT / "release"
     upload = release / f"github-upload-v{VERSION}"
     upload.mkdir(parents=True, exist_ok=False)
-    roots = ["pet.py", "README.md", "CHANGELOG.md", ".gitignore", "启动桌宠.bat", "requirements.txt",
+    roots = ["pet.py", ".gitignore", "启动桌宠.bat", "requirements.txt",
              "requirements-build.txt", "reference_original.png", "src", "assets", "scripts", "docs"]
     if (ROOT / ".github").exists():
         roots.append(".github")
-    roots += ["PixelPet_候选开发计划(1).md", "PixelPet_开发优化报告.html"]
+    if (ROOT / "PixelPet_开发优化报告.html").exists():
+        roots.append("PixelPet_开发优化报告.html")
     files = []
     for name in roots:
         path = ROOT / name
+        if not path.exists():
+            continue
         for file in (path.rglob("*") if path.is_dir() else [path]):
             relative = file.relative_to(ROOT)
-            if not file.is_file() or "__pycache__" in relative.parts or file.suffix == ".pyc":
+            if not file.is_file() or "__pycache__" in relative.parts or file.suffix in (".pyc", ".md"):
                 continue
             if "candidates" in relative.parts:
                 continue
@@ -101,6 +104,7 @@ def main():
         "右键菜单：散步、睡觉/唤醒、缩放、置顶、退出。Ctrl+滚轮缩放。\n"
         "托盘单击显隐，右键菜单。\n\n"
         "配置与日志：%LOCALAPPDATA%\\PixelPet\n"
+        "v0.15.0：精简合并设置面板为三页（移除独立高级选项窗口，合并闲聊频率与勿扰选项），升级待办清单（置顶/编辑/筛选/自动沉底/一键清理已完成/专注联动）。\n"
         "v0.14.2：工作台外链瘦身、PNG 无损压缩、弹出缓动/落地缓冲、快捷操作胶囊（中键）、设置层级与文案精简、CI 自动打包。\n"
         "v0.11.0：纯数据动作扩展包（导入/启用/回退/隔离）、随人物小便签与完成庆祝、本地专注回顾、\n"
         "鼠标靠近滞回反应、动作变体防重复、按显示器保存的边缘驻点、可控更新检查与私人数据备份。\n"
@@ -119,7 +123,12 @@ def main():
     with zipfile.ZipFile(runtime_zip, "w", zipfile.ZIP_DEFLATED) as archive:
         for file in [release / EXE_NAME, readme, *licenses.iterdir()]:
             archive.write(file, file.relative_to(release).as_posix())
-    notes = (ROOT / f"docs/更新记录-v{VERSION}.md").read_text(encoding="utf-8-sig")
+    notes_path = ROOT / f"docs/更新记录-v{VERSION}.md"
+    notes = notes_path.read_text(encoding="utf-8-sig") if notes_path.is_file() else (
+        f"# v{VERSION}\n\n"
+        "- **设置面板结构精简**：移除独立“高级选项”窗口，全部常用设置收拢至「常规 / 陪伴 / 专注」三页；合并「闲聊频率」与「勿扰时隐藏面板并静音」，每分钟预算随陪伴节奏自动联动。\n"
+        "- **待办清单升级与专注联动**：支持最多 20 条本地待办，新增置顶、编辑、待办/全部/已完成筛选、自动沉底排序、双击切换完成与一键清理已完成；支持「专注此项」并在头顶倒计时浮层展示当前任务。\n"
+    )
     (release / "RELEASE_NOTES.md").write_text(notes, encoding="utf-8")
     hashes = []
     for file in (release / EXE_NAME, runtime_zip, source_zip):

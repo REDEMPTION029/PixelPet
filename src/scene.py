@@ -9,6 +9,7 @@ PRESETS = {
                'random_interval': 30, 'walk_interval': 10, 'sleep_interval': 180},
 }
 MODE_LABELS = {'quiet': '安静', 'daily': '日常', 'lively': '活泼', 'custom': '自定义'}
+SCENE_BUDGETS = {'quiet': 2, 'daily': 6, 'lively': 10}
 
 
 def covers_monitor(rect, bounds, tolerance=2):

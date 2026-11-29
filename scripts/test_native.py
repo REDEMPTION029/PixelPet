@@ -495,7 +495,7 @@ def window_checks():
         assert n.user.IsWindowVisible(app.settings.hwnd)
         check_panel_fonts(app.settings)
         assert (n.user.SendMessageW(app.settings.controls[1],0x31,0,0)&0xffffffffffffffff)==(app.settings.heading_font&0xffffffffffffffff)
-        n.user.SendMessageW(app.settings.controls[11], 0xF1, 0, 0)
+        n.user.SendMessageW(app.settings.controls[21], 0x14E, 0, 0)
         n.user.SendMessageW(app.settings.controls[20], 0x14E, 1, 0)
         n.user.SendMessageW(app.settings.controls[22], 0x14E, 2, 0)
         n.user.SendMessageW(app.settings.controls[23], 0x14E, 1, 0)

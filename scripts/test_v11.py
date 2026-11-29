@@ -431,7 +431,8 @@ def window_checks():
         notes_panel.dispatch(notes_panel.hwnd, 0x111, 105, 0)
         assert app.player.action == 'happy'
         app.director.request('idle', Director.DRAG, force=True)
-        n.user.SendMessageW(notes_panel.controls[42], 0x186, 1, 0)
+        # Completed item sinks to the bottom, so the next open item is now at index 0.
+        n.user.SendMessageW(notes_panel.controls[42], 0x186, 0, 0)
         notes_panel.dispatch(notes_panel.hwnd, 0x111, 105, 0)
         assert app.player.action == 'idle'  # Cooldown downgraded second celebration to bubble.
         app.toggle_visible()
@@ -452,14 +453,14 @@ def window_checks():
         for page in app.settings.PAGES:
             app.settings.show_page(page)
             check_panel_layout_and_tab(app.settings, app.settings)
-        app.settings.show_advanced()
-        check_panel_layout_and_tab(app.settings, app.settings.advanced)
-        n.user.SendMessageW(app.settings.advanced.controls[29], 0xF1, 0, 0)
-        app.settings.advanced.dispatch(app.settings.advanced.hwnd, 0x111, 101, 0)
-        assert app.mouse_react  # Cancel in advanced dialog discards draft.
-        app.settings.show_advanced()
-        n.user.SendMessageW(app.settings.advanced.controls[29], 0xF1, 0, 0)
-        app.settings.advanced.dispatch(app.settings.advanced.hwnd, 0x111, 100, 0)
+        app.settings.show_page('陪伴')
+        n.user.SendMessageW(app.settings.controls[29], 0xF1, 0, 0)
+        app.settings.dispatch(app.settings.hwnd, 0x111, 101, 0)
+        assert app.mouse_react  # Cancel in settings dialog discards draft.
+        app.command(12)
+        app.settings.show_page('陪伴')
+        n.user.SendMessageW(app.settings.controls[29], 0xF1, 0, 0)
+        app.settings.dispatch(app.settings.hwnd, 0x111, 100, 0)
         assert not app.mouse_react
         app.apply_settings({'mouse_react': True})
         app.command(37)

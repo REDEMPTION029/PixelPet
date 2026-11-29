@@ -128,10 +128,9 @@ def window_checks():
         app.command(52)
         assert app.debug_overlay
         app.command(12)
-        app.settings.show_advanced()
         app.command(39)
         pw = n.bind(n.user, 'PrintWindow', n.W.BOOL, n.W.HWND, n.W.HDC, n.W.UINT)
-        for panel in (app.settings, app.settings.care, app.settings.advanced, app.settings.packs):
+        for panel in (app.settings, app.settings.care, app.settings.packs):
             style = n.user.GetWindowLongPtrW(panel.hwnd, -16)
             assert (style & 0x02000000) and (style & 0x04000000), (panel.CLASS, hex(style))
             r = n.W.RECT(); n.user.GetClientRect(panel.hwnd, C.byref(r))
