@@ -1,2 +1,3 @@
-"""Release version shared by build and packaging scripts."""
-VERSION = '0.15.0'
+"""PixelPet semantic version."""
+
+VERSION = "1.0.0"
